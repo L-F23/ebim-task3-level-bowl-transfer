@@ -1,0 +1,84 @@
+name: ebim-task3-level-bowl-transfer
+
+x-build-args: &build-args
+  ISAAC_SIM_IMAGE: ${ISAAC_SIM_IMAGE:-nvcr.io/nvidia/isaac-sim:5.1.0}
+  ROS_IMAGE: ${ROS_IMAGE:-ros:jazzy-ros-base}
+  # Do not inherit a host loopback proxy such as 127.0.0.1:7890: that address
+  # points back into the build container. A reachable proxy remains opt-in.
+  HTTP_PROXY: ${DOCKER_BUILD_HTTP_PROXY:-}
+  HTTPS_PROXY: ${DOCKER_BUILD_HTTPS_PROXY:-}
+  http_proxy: ${DOCKER_BUILD_HTTP_PROXY:-}
+  https_proxy: ${DOCKER_BUILD_HTTPS_PROXY:-}
+  NO_PROXY: ${DOCKER_BUILD_NO_PROXY:-}
+  no_proxy: ${DOCKER_BUILD_NO_PROXY:-}
+
+x-ros-environment: &ros-environment
+  ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-31}
+  RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+  FASTDDS_BUILTIN_TRANSPORTS: UDPv4
+
+services:
+  simulator:
+    build:
+      context: .
+      target: simulator
+      args: *build-args
+    image: ebim-task3-level-bowl-transfer:simulator
+    network_mode: host
+    ipc: host
+    shm_size: 4gb
+    environment:
+      <<: *ros-environment
+      ACCEPT_EULA: Y
+      PRIVACY_CONSENT: Y
+      DISPLAY: ${DISPLAY:-}
+      QT_X11_NO_MITSHM: "1"
+      TASK3_HEADLESS: ${TASK3_HEADLESS:-0}
+    volumes:
+      - task3_cache:/root/.cache/ov
+      - task3_compute_cache:/root/.nv/ComputeCache
+      - task3_logs:/root/.nvidia-omniverse/logs
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: "no"
+
+  policy:
+    build:
+      context: .
+      target: policy
+      args: *build-args
+    image: ebim-task3-level-bowl-transfer:policy
+    network_mode: host
+    ipc: host
+    environment: *ros-environment
+    depends_on:
+      simulator:
+        condition: service_started
+    restart: "no"
+
+  browser:
+    build:
+      context: .
+      target: browser
+      args: *build-args
+    image: ebim-task3-level-bowl-transfer:browser
+    network_mode: host
+    ipc: host
+    environment:
+      <<: *ros-environment
+      BROWSER_PORT: ${BROWSER_PORT:-8090}
+    depends_on:
+      simulator:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  task3_cache:
+  task3_compute_cache:
+  task3_logs:

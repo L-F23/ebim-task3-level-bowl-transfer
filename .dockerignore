@@ -1,0 +1,9 @@
+.git
+.github
+.env
+logs
+**/__pycache__
+**/*.py[cod]
+*.mp4
+*.bag
+*.db3
